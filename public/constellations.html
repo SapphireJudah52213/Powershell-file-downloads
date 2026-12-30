@@ -1,0 +1,1030 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Constellation Explorer</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #333;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+#universe {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+}
+
+.hud {
+    position: fixed;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.top {
+    top: 24px;
+    left: 28px;
+}
+
+.title {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 3px;
+}
+
+.subtitle {
+    margin-top: 8px;
+    color: #7089a8;
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+.stats {
+    position: fixed;
+    right: 28px;
+    top: 24px;
+    z-index: 2;
+    font-size: 12px;
+    line-height: 2;
+    color: #8ca6c7;
+    text-align: right;
+    pointer-events: none;
+}
+
+.stats span {
+    color: #d5eaff;
+}
+
+.controls {
+    position: fixed;
+    left: 28px;
+    bottom: 24px;
+    z-index: 2;
+    color: #7e96b6;
+    font-size: 11px;
+    line-height: 2;
+    pointer-events: none;
+}
+
+.controls strong {
+    color: #d9eaff;
+    font-weight: 500;
+}
+
+.crosshair {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(100, 210, 255, 0.35);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.crosshair::after {
+    content: "";
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #8ceaff;
+    left: 6px;
+    top: 6px;
+}
+
+#reset {
+    position: fixed;
+    right: 28px;
+    bottom: 24px;
+    z-index: 3;
+    background: rgba(15, 30, 50, 0.65);
+    border: 1px solid rgba(100, 180, 255, 0.25);
+    color: #b7d9ff;
+    padding: 10px 16px;
+    cursor: pointer;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+#reset:hover {
+    background: rgba(40, 80, 130, 0.5);
+}
+
+@media (max-width: 600px) {
+    .top {
+        top: 16px;
+        left: 16px;
+    }
+
+    .stats {
+        top: 16px;
+        right: 16px;
+    }
+
+    .controls {
+        left: 16px;
+        bottom: 16px;
+    }
+
+    #reset {
+        right: 16px;
+        bottom: 16px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="universe"></canvas>
+
+<div class="hud top">
+    <div class="title">CONSTELLATION</div>
+    <div class="subtitle">3D EXPLORATION SYSTEM</div>
+</div>
+
+<div class="stats">
+    POSITION<br>
+    X <span id="posX">0</span><br>
+    Y <span id="posY">0</span><br>
+    Z <span id="posZ">0</span><br>
+    <br>
+    SPEED <span id="speed">0</span><br>
+    STARS <span id="starCount">0</span>
+</div>
+
+<div class="controls">
+    <strong>W A S D</strong> — MOVE<br>
+    <strong>SPACE / C</strong> — UP / DOWN<br>
+    <strong>ARROWS</strong> — LOOK<br>
+    <strong>Q / E</strong> — ROLL<br>
+    <strong>SHIFT</strong> — BOOST<br>
+    <strong>MOUSE DRAG</strong> — LOOK<br>
+    <strong>WHEEL</strong> — ZOOM
+</div>
+
+<div class="crosshair"></div>
+
+<button id="reset">RESET CAMERA [R]</button>
+
+<script>
+const canvas = document.getElementById("universe");
+const ctx = canvas.getContext("2d");
+
+const posX = document.getElementById("posX");
+const posY = document.getElementById("posY");
+const posZ = document.getElementById("posZ");
+const speedText = document.getElementById("speed");
+const starCount = document.getElementById("starCount");
+
+// ---------------- CONFIGURATION ----------------
+
+const CONFIG = {
+    starCount: 5000,
+
+    worldSize: 5000,
+
+    connectionDistance: 190,
+
+    starConnections: 3,
+
+    mouseConnections: 5,
+
+    mouseRadius: 400,
+
+    focalLength: 850,
+
+    movementSpeed: 5,
+
+    boostMultiplier: 4,
+
+    acceleration: 0.12,
+
+    friction: 0.90,
+
+    rotationSpeed: 0.025,
+
+    mouseSensitivity: 0.003,
+
+    rotationSmoothness: 0.10,
+
+    particleDrift: 0.025
+};
+
+// ---------------- CAMERA ----------------
+
+const camera = {
+    x: 0,
+    y: 0,
+    z: 0,
+
+    vx: 0,
+    vy: 0,
+    vz: 0,
+
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+
+    targetYaw: 0,
+    targetPitch: 0,
+    targetRoll: 0
+};
+
+// ---------------- MOUSE ----------------
+
+const mouse = {
+    x: innerWidth / 2,
+    y: innerHeight / 2,
+
+    down: false,
+    active: false,
+
+    lastX: 0,
+    lastY: 0
+};
+
+let cachedConnections = [];
+let connectionFrame = 0;
+
+const CONNECTION_UPDATE_INTERVAL = 10;
+
+// ---------------- INPUT ----------------
+
+const keys = new Set();
+
+window.addEventListener("keydown", e => {
+
+    const key = e.key.toLowerCase();
+
+    if (
+        key === " " ||
+        key.startsWith("arrow")
+    ) {
+        e.preventDefault();
+    }
+
+    keys.add(key);
+
+    if (key === "r") {
+        resetCamera();
+    }
+});
+
+window.addEventListener("keyup", e => {
+    keys.delete(e.key.toLowerCase());
+});
+
+window.addEventListener("blur", () => {
+    keys.clear();
+});
+
+canvas.addEventListener("pointerdown", e => {
+
+    if (e.button !== 0) return;
+
+    mouse.down = true;
+
+    mouse.lastX = e.clientX;
+    mouse.lastY = e.clientY;
+
+    canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener("pointermove", e => {
+
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+
+    mouse.active = true;
+
+    if (!mouse.down) return;
+
+    const dx = e.clientX - mouse.lastX;
+    const dy = e.clientY - mouse.lastY;
+
+    camera.targetYaw -=
+        dx * CONFIG.mouseSensitivity;
+
+    camera.targetPitch -=
+        dy * CONFIG.mouseSensitivity;
+
+    camera.targetPitch = Math.max(
+        -Math.PI / 2 + 0.01,
+        Math.min(
+            Math.PI / 2 - 0.01,
+            camera.targetPitch
+        )
+    );
+
+    mouse.lastX = e.clientX;
+    mouse.lastY = e.clientY;
+});
+
+canvas.addEventListener("pointerup", () => {
+    mouse.down = false;
+});
+
+canvas.addEventListener("pointercancel", () => {
+    mouse.down = false;
+});
+
+canvas.addEventListener("pointerleave", () => {
+    mouse.active = false;
+});
+
+window.addEventListener("wheel", e => {
+
+    camera.z += e.deltaY * 0.8;
+
+    camera.z = Math.max(
+        -1000,
+        Math.min(1000, camera.z)
+    );
+
+}, { passive: true });
+
+document.getElementById("reset").onclick =
+    resetCamera;
+
+// ---------------- RESET ----------------
+
+function resetCamera() {
+
+    camera.x = 0;
+    camera.y = 0;
+    camera.z = 0;
+
+    camera.vx = 0;
+    camera.vy = 0;
+    camera.vz = 0;
+
+    camera.yaw = 0;
+    camera.pitch = 0;
+    camera.roll = 0;
+
+    camera.targetYaw = 0;
+    camera.targetPitch = 0;
+    camera.targetRoll = 0;
+}
+
+// ---------------- STAR FIELD ----------------
+
+let stars = [];
+
+function randomRange(min, max) {
+    return min + Math.random() * (max - min);
+}
+
+function createStars() {
+
+    stars = [];
+
+    for (let i = 0; i < CONFIG.starCount; i++) {
+
+        stars.push({
+
+            x: randomRange(
+                -CONFIG.worldSize,
+                CONFIG.worldSize
+            ),
+
+            y: randomRange(
+                -CONFIG.worldSize,
+                CONFIG.worldSize
+            ),
+
+            z: randomRange(
+                -CONFIG.worldSize,
+                CONFIG.worldSize
+            ),
+
+            vx: randomRange(
+                -CONFIG.particleDrift,
+                CONFIG.particleDrift
+            ),
+
+            vy: randomRange(
+                -CONFIG.particleDrift,
+                CONFIG.particleDrift
+            ),
+
+            vz: randomRange(
+                -CONFIG.particleDrift,
+                CONFIG.particleDrift
+            ),
+
+            radius: randomRange(0.6, 2.0),
+
+            opacity: randomRange(0.3, 1),
+
+            hue: randomRange(185, 220)
+        });
+    }
+
+    starCount.textContent = stars.length;
+}
+
+// ---------------- 3D TRANSFORM ----------------
+
+// Convert a world-space point into camera space.
+
+function worldToCamera(star) {
+
+    const dx = star.x - camera.x;
+    const dy = star.y - camera.y;
+    const dz = star.z - camera.z;
+
+    // Inverse yaw rotation
+    const cy = Math.cos(camera.yaw);
+    const sy = Math.sin(camera.yaw);
+
+    const x1 = dx * cy - dz * sy;
+    const z1 = dx * sy + dz * cy;
+
+    // Inverse pitch rotation
+    const cp = Math.cos(camera.pitch);
+    const sp = Math.sin(camera.pitch);
+
+    const y2 = dy * cp - z1 * sp;
+    const z2 = dy * sp + z1 * cp;
+
+    // Inverse roll rotation
+    const cr = Math.cos(camera.roll);
+    const sr = Math.sin(camera.roll);
+
+    const x3 = x1 * cr + y2 * sr;
+    const y3 = -x1 * sr + y2 * cr;
+
+    return {
+        x: x3,
+        y: y3,
+        z: z2
+    };
+}
+
+// ---------------- 3D PROJECTION ----------------
+
+function project(star) {
+
+    const p = worldToCamera(star);
+
+    // Ignore points behind the camera
+    if (p.z <= 10) return null;
+
+    const perspective =
+        CONFIG.focalLength / p.z;
+
+    return {
+
+        x: innerWidth / 2 + p.x * perspective,
+
+        y: innerHeight / 2 + p.y * perspective,
+
+        z: p.z,
+
+        radius: Math.max(
+            0.2,
+            star.radius * perspective
+        ),
+
+        opacity: Math.min(
+            1,
+            star.opacity * perspective
+        )
+    };
+}
+
+// ---------------- CONNECTIONS ----------------
+
+// Build candidate edges using 3D distances.
+
+
+function getConnections() {
+
+    const cellSize = CONFIG.connectionDistance;
+
+    const grid = new Map();
+
+    function cellKey(x, y, z) {
+        return `${x},${y},${z}`;
+    }
+
+    // Assign stars to grid cells
+    for (let i = 0; i < stars.length; i++) {
+
+        const star = stars[i];
+
+        const cx = Math.floor(star.x / cellSize);
+        const cy = Math.floor(star.y / cellSize);
+        const cz = Math.floor(star.z / cellSize);
+
+        const key = cellKey(cx, cy, cz);
+
+        if (!grid.has(key)) {
+            grid.set(key, []);
+        }
+
+        grid.get(key).push(i);
+    }
+
+    const edges = [];
+
+    const maxDistanceSquared =
+        cellSize * cellSize;
+
+    // Only inspect nearby cells
+    for (let i = 0; i < stars.length; i++) {
+
+        const a = stars[i];
+
+        const cx = Math.floor(a.x / cellSize);
+        const cy = Math.floor(a.y / cellSize);
+        const cz = Math.floor(a.z / cellSize);
+
+        for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = -1; oy <= 1; oy++) {
+                for (let oz = -1; oz <= 1; oz++) {
+
+                    const key = cellKey(
+                        cx + ox,
+                        cy + oy,
+                        cz + oz
+                    );
+
+                    const nearby = grid.get(key);
+
+                    if (!nearby) continue;
+
+                    for (const j of nearby) {
+
+                        if (j <= i) continue;
+
+                        const b = stars[j];
+
+                        const dx = a.x - b.x;
+                        const dy = a.y - b.y;
+                        const dz = a.z - b.z;
+
+                        const distanceSquared =
+                            dx * dx +
+                            dy * dy +
+                            dz * dz;
+
+                        if (
+                            distanceSquared <
+                            maxDistanceSquared
+                        ) {
+
+                            edges.push({
+                                a: i,
+                                b: j,
+                                distanceSquared
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Sort nearest connections first
+    edges.sort(
+        (a, b) =>
+            a.distanceSquared -
+            b.distanceSquared
+    );
+
+    const degree = new Uint8Array(
+        stars.length
+    );
+
+    const selected = [];
+
+    for (const edge of edges) {
+
+        if (
+            degree[edge.a] >=
+                CONFIG.starConnections ||
+
+            degree[edge.b] >=
+                CONFIG.starConnections
+        ) {
+            continue;
+        }
+
+        selected.push(edge);
+
+        degree[edge.a]++;
+        degree[edge.b]++;
+    }
+
+    return selected;
+}
+
+
+// ---------------- DRAW LINE ----------------
+
+function drawLine(
+    a,
+    b,
+    distance,
+    maxDistance,
+    alpha = 0.4
+) {
+
+    const opacity = Math.max(
+        0,
+        1 - distance / maxDistance
+    );
+
+    if (opacity <= 0) return;
+
+    ctx.beginPath();
+
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+
+    ctx.strokeStyle =
+        `rgba(75, 190, 255, ${opacity * alpha})`;
+
+    ctx.lineWidth = 0.7;
+
+    ctx.stroke();
+}
+
+// ---------------- STAR CONNECTIONS ----------------
+
+function drawStarConnections(
+    connections,
+    projected
+) {
+
+    for (const edge of connections) {
+
+        const a = projected[edge.a];
+        const b = projected[edge.b];
+
+        if (!a || !b) continue;
+
+        const distance = Math.sqrt(
+            edge.distanceSquared
+        );
+
+        drawLine(
+            a,
+            b,
+            distance,
+            CONFIG.connectionDistance
+        );
+    }
+}
+
+// ---------------- MOUSE CONNECTIONS ----------------
+
+function drawMouseConnections(projected) {
+
+    if (!mouse.active) return;
+
+    const candidates = [];
+
+    for (let i = 0; i < projected.length; i++) {
+
+        const star = projected[i];
+
+        if (!star) continue;
+
+        const dx = star.x - mouse.x;
+        const dy = star.y - mouse.y;
+
+        const distance = Math.sqrt(
+            dx * dx + dy * dy
+        );
+
+        if (distance < CONFIG.mouseRadius) {
+
+            candidates.push({
+                star,
+                distance
+            });
+        }
+    }
+
+    // Sort by screen-space distance
+    candidates.sort(
+        (a, b) =>
+            a.distance - b.distance
+    );
+
+    const selected = candidates.slice(
+        0,
+        CONFIG.mouseConnections
+    );
+
+    const center = {
+        x: mouse.x,
+        y: mouse.y
+    };
+
+    for (const candidate of selected) {
+
+        drawLine(
+            center,
+            candidate.star,
+            candidate.distance,
+            CONFIG.mouseRadius,
+            0.8
+        );
+    }
+}
+
+// ---------------- DRAW STARS ----------------
+
+function drawStars(projected) {
+
+    for (const star of projected) {
+
+        if (!star) continue;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            star.x,
+            star.y,
+            star.radius * 2,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fillStyle =
+            `rgba(220, 240, 255, ${star.opacity})`;
+
+        ctx.fill();
+    }
+}
+
+// ---------------- MOVEMENT ----------------
+
+function updateMovement() {
+
+    let forward = 0;
+    let sideways = 0;
+    let vertical = 0;
+
+    if (keys.has("w")) forward++;
+    if (keys.has("s")) forward--;
+
+    if (keys.has("d")) sideways++;
+    if (keys.has("a")) sideways--;
+
+    if (keys.has(" ")) vertical++;
+    if (keys.has("c")) vertical--;
+
+    const boost = keys.has("shift")
+        ? CONFIG.boostMultiplier
+        : 1;
+
+    const speed =
+        CONFIG.movementSpeed * boost;
+
+    // Camera-relative movement
+    const forwardX = Math.sin(camera.yaw);
+    const forwardZ = Math.cos(camera.yaw);
+
+    const rightX = Math.cos(camera.yaw);
+    const rightZ = -Math.sin(camera.yaw);
+
+
+    if (camera.z >= CONFIG.worldSize - 600) {
+	camera.z = CONFIG.worldSize - 600;
+    } else if (camera.z <= -(CONFIG.worldSize - 600)) {
+	camera.z = -(CONFIG.worldSize - 600);
+    }
+
+    if (camera.y >= CONFIG.worldSize - 600) {
+	camera.y = CONFIG.worldSize - 600;
+    } else if (camera.y <= -(CONFIG.worldSize - 600)) {
+	camera.y = -(CONFIG.worldSize - 600);
+    }
+
+    if (camera.x >= CONFIG.worldSize - 600) {
+	camera.x = CONFIG.worldSize - 600;
+    } else if (camera.x <= -(CONFIG.worldSize - 600)) {
+	camera.x = -(CONFIG.worldSize - 600);
+    }
+
+    camera.vx += (
+        forwardX * forward +
+        rightX * sideways
+    ) * speed * CONFIG.acceleration;
+
+    camera.vz += (
+        forwardZ * forward +
+        rightZ * sideways
+    ) * speed * CONFIG.acceleration;
+
+    camera.vy +=
+        vertical *
+        speed *
+        CONFIG.acceleration;
+
+    // Rotation controls
+    if (keys.has("arrowleft")) {
+        camera.targetYaw -=
+            CONFIG.rotationSpeed;
+    }
+
+    if (keys.has("arrowright")) {
+        camera.targetYaw +=
+            CONFIG.rotationSpeed;
+    }
+
+    if (keys.has("arrowup")) {
+        camera.targetPitch -=
+            CONFIG.rotationSpeed;
+    }
+
+    if (keys.has("arrowdown")) {
+        camera.targetPitch +=
+            CONFIG.rotationSpeed;
+    }
+
+    if (keys.has("q")) {
+        camera.targetRoll -=
+            CONFIG.rotationSpeed;
+    }
+
+    if (keys.has("e")) {
+        camera.targetRoll +=
+            CONFIG.rotationSpeed;
+    }
+
+    camera.targetPitch = Math.max(
+        -Math.PI / 2 + 0.01,
+        Math.min(
+            Math.PI / 2 - 0.01,
+            camera.targetPitch
+        )
+    );
+
+    // Smooth camera rotation
+    camera.yaw += (
+        camera.targetYaw - camera.yaw
+    ) * CONFIG.rotationSmoothness;
+
+    camera.pitch += (
+        camera.targetPitch - camera.pitch
+    ) * CONFIG.rotationSmoothness;
+
+    camera.roll += (
+        camera.targetRoll - camera.roll
+    ) * CONFIG.rotationSmoothness;
+
+    // Apply velocity
+    camera.x += camera.vx;
+    camera.y += camera.vy;
+    camera.z += camera.vz;
+
+    // Inertia
+    camera.vx *= CONFIG.friction;
+    camera.vy *= CONFIG.friction;
+    camera.vz *= CONFIG.friction;
+}
+
+// ---------------- HUD ----------------
+
+function updateHUD() {
+
+    posX.textContent =
+        camera.x.toFixed(0);
+
+    posY.textContent =
+        camera.y.toFixed(0);
+
+    posZ.textContent =
+        camera.z.toFixed(0);
+
+    const speed = Math.sqrt(
+        camera.vx * camera.vx +
+        camera.vy * camera.vy +
+        camera.vz * camera.vz
+    );
+
+    speedText.textContent =
+        speed.toFixed(1);
+}
+
+// ---------------- RENDER ----------------
+
+function render() {
+
+    requestAnimationFrame(render);
+
+    ctx.clearRect(
+        0,
+        0,
+        innerWidth,
+        innerHeight
+    );
+
+    updateMovement();
+
+    // Slowly drift stars through the universe
+    for (const star of stars) {
+
+        star.x += star.vx;
+        star.y += star.vy;
+        star.z += star.vz;
+    }
+
+    // Project stars into screen space
+    const projected = stars.map(project);
+
+    // Draw connections
+    connectionFrame++;
+
+if (
+    connectionFrame %
+    CONNECTION_UPDATE_INTERVAL === 0
+) {
+    cachedConnections = getConnections();
+}
+
+const connections = cachedConnections;
+
+    drawStarConnections(
+        connections,
+        projected
+    );
+
+    // Mouse has its own 5 closest connections
+    drawMouseConnections(projected);
+
+    // Draw stars above the lines
+    drawStars(projected);
+
+    updateHUD();
+}
+
+// ---------------- RESIZE ----------------
+
+function resize() {
+
+    const dpr = Math.min(
+        window.devicePixelRatio || 1,
+        2
+    );
+
+    canvas.width =
+        innerWidth * dpr;
+
+    canvas.height =
+        innerHeight * dpr;
+
+    canvas.style.width =
+        innerWidth + "px";
+
+    canvas.style.height =
+        innerHeight + "px";
+
+    ctx.setTransform(
+        dpr,
+        0,
+        0,
+        dpr,
+        0,
+        0
+    );
+}
+
+window.addEventListener("resize", resize);
+
+// ---------------- START ----------------
+
+resize();
+createStars();
+render();
+
+</script>
+
+</body>
+</html>

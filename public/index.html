@@ -1,0 +1,576 @@
+<!doctype html>
+<html style="cursor:none">
+<head>
+<style>
+	body {
+		background:#131524;
+		pointer: none;
+		transition: background 0.3s ease;
+	}
+
+	.link {
+		    color: #2323ff;
+    		text-align: center;
+    		transform: translateX(-50%);
+    		position: absolute;
+    		left: 50%;
+    		top: 3%;
+    		font-style: normal;
+    		text-decoration: none;
+    		background: #000;
+    		padding: 3px;
+    		border-top-right-radius: 5px;
+    		border-top-left-radius: 5px;
+		cursor: pointer;
+		user-select:none;
+		z-index: 1;
+	}
+
+	.description {
+		position: absolute;
+    		left: 50%;
+    		top: 4%;
+    		transform: translateX(-50%);
+    		background: #444;
+    		padding: 2px;
+    		border-radius: 10px;
+    		font-style: Arial;
+    		font-family: system-ui;
+    		color: #000;
+		cursor: default;
+		user-select: none;
+		z-index: 1;
+	}
+
+	#constellation {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    text-align: center;
+    pointer-events: none;
+}
+
+.content h1 {
+    font-size: clamp(40px, 7vw, 90px);
+    letter-spacing: -3px;
+    font-weight: 600;
+}
+
+.content p {
+    margin-top: 20px;
+    color: #8b9bb5;
+    font-size: 18px;
+}
+
+.toRun {
+    font-size: 20px;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: 300px;
+    text-wrap: wrap;
+    text-wrap-style: stable;
+    font-family: system-ui;
+    user-select: none;
+    background: #44444466;
+    padding: 2px;
+    border-radius: 10px;
+    z-index: 1;
+}
+
+	#darkLight {
+		position: absolute;
+		height: 50px;
+		width: 50px;
+		left: 97%;
+		top: 1.5%;
+		transform: translateX(-50%);
+		color: black;
+		cursor:pointer;
+		transition: color 0.3s ease;
+	}
+</style>
+</head>
+<body>
+
+	<a class="link" href="./Download?file=textScreenshot">Visible Text Screenshot</a>
+	<p class="description">Copies all visible text on your screen to your clipboard</p>
+
+	<a class="link" style="top: 10%;" href="./Download?file=InfoPanel">Info Panel</a>
+	<p class="description" style="top: 11%">Shows a small rectangle of relevant information in the top right or left corner of your primary monitor</p>
+
+	<a class="link" style="top: 17%;" href="./Download?file=TodoWallpaper">Todo Wallpaper</a>
+	<p class="description" style="top:18%;">Changes your desktop wallpaper to show your Microsoft ToDo items</p>
+
+	<a class="link" style="top: 24%;" href="./Download?file=App_Advancement">Minecraft App Advancement</a>
+	<p class="description" style="top:25%;">When you open an app, it shows an Minecraft-style advancement notification</p>
+
+	<h1 class="toRun">To run, go into the terminal(or Powershell) and use "cd "C:\Path\To\Your\File". Then, use "./"NameOfFile".ps1".</h1>
+
+	<div id="darkLight">
+	<svg viewBox="0 0 24 24">
+  <g fill="currentColor">
+    <path d="M12 2a10 10 0 0 0 0 20A10 10 0 0 0 12 2Zm0 2a8 8 0 0 1 0 16V4Z"/>
+  </g>
+</svg>
+    </div>
+
+<canvas id="constellation"></canvas>
+
+<script>
+
+if (window.innerWidth < 900) {
+	document.getElementById('constellation').remove();
+}
+
+try {
+let dark = true;
+let strandColor = "255, 170, 100";
+let starR = 255;
+let starG = 250;
+let starB = 180;
+
+//255, 250, 180,
+
+document.getElementById('darkLight').addEventListener('click', ()=> {
+	if (!dark) {
+		dark = true;
+		document.body.style.background = "#131524";
+		document.getElementById('darkLight').style.color = "white";
+		strandColor = "255, 170, 100";
+		starR = 255;
+		starG = 250;
+		starB = 180;
+	} else {
+		dark = false;
+		document.body.style.background = "#A1A1A7";
+		document.getElementById('darkLight').style.color = "black";
+		strandColor = "255, 0, 255";
+		starR = 100;
+		starG = 0;
+		starB = 100;
+	}
+});
+
+setInterval(()=> {
+	document.children[0].style.cursor = "default";
+	setTimeout(()=> {
+		document.children[0].style.cursor = "none";
+	}, 1000);
+}, 2000);
+
+window.addEventListener('keypress', (e)=> {
+	document.children[0].style.cursor = "default";
+	setTimeout(()=> {
+		document.children[0].style.cursor = "none";
+	}, 600);
+});
+
+window.addEventListener('click', ()=> {
+	document.children[0].style.cursor = "default";
+	setTimeout(()=> {
+		document.children[0].style.cursor = "none";
+	}, 600);
+})
+
+const canvas = document.getElementById("constellation");
+const ctx = canvas.getContext("2d");
+
+let width, height, dpr;
+let stars = [];
+
+const STAR_COUNT = 500;
+const STAR_CONNECTIONS = 200;
+const MOUSE_CONNECTIONS = 3;
+
+const CONNECTION_DISTANCE = 155;
+const MOUSE_RADIUS = 350;
+
+const mouse = {
+    x: -1000,
+    y: -1000,
+    active: false
+};
+
+const rotation = {
+    x: 0,
+    y: 0,
+    targetX: 0,
+    targetY: 0,
+    velocityX: 0,
+    velocityY: 0
+};
+
+const ROTATION_STRENGTH = 7;
+const SMOOTHING = 0.022;
+const INERTIA = 0.92;
+
+const camera = {
+    z: 100000
+};
+
+// ---------------- RESIZE ----------------
+
+function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    stars = [];
+
+    for (let i = 0; i < STAR_COUNT; i++) {
+        stars.push({
+            x: (Math.random() - 0.5) * width * 1.5,
+            y: (Math.random() - 0.5) * height * 1.5,
+            z: (Math.random() - 0.5) * width * 2,
+
+            vx: (Math.random() - 0.5) * 0.12,
+            vy: (Math.random() - 0.5) * 0.12,
+            vz: (Math.random() - 0.5) * 0.12,
+
+            radius: Math.random() * 1.5 + 0.5,
+            opacity: Math.random() * 0.5 + 0.5
+        });
+    }
+}
+
+window.addEventListener("resize", resize);
+
+// ---------------- MOUSE ----------------
+
+window.addEventListener("pointermove", e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.active = true;
+
+    rotation.targetX =
+        ((mouse.y / height) - 0.5) * ROTATION_STRENGTH;
+
+    rotation.targetY =
+        ((mouse.x / width) - 0.5) * ROTATION_STRENGTH;
+});
+
+window.addEventListener("pointerleave", () => {
+    mouse.active = false;
+
+    mouse.x = -1000;
+    mouse.y = -1000;
+
+    rotation.targetX = 0;
+    rotation.targetY = 0;
+});
+
+// ---------------- 3D ROTATION ----------------
+
+function rotate3D(star) {
+    const cosX = Math.cos(rotation.x);
+    const sinX = Math.sin(rotation.x);
+
+    const cosY = Math.cos(rotation.y);
+    const sinY = Math.sin(rotation.y);
+
+    // Rotate around the Y axis
+    const x1 = star.x * cosY - star.z * sinY;
+    const z1 = star.x * sinY + star.z * cosY;
+
+    // Rotate around the X axis
+    const y2 = star.y * cosX - z1 * sinX;
+    const z2 = star.y * sinX + z1 * cosX;
+
+    return {
+        x: x1,
+        y: y2,
+        z: z2
+    };
+}
+
+// ---------------- PROJECTION ----------------
+
+function project(star) {
+    const rotated = rotate3D(star);
+
+    const perspective =
+        camera.z / (camera.z + rotated.z);
+
+    return {
+        x: width / 2 + rotated.x * (perspective * 1),
+        y: height / 2 + rotated.y * (perspective * 1),
+
+        z: width / 2 + rotated.z * (perspective * 1),
+
+        radius: Math.max(
+            0.2,
+            star.radius * perspective
+        ),
+
+        opacity: star.opacity * Math.min(
+            1,
+            Math.max(0.15, perspective)
+        )
+    };
+}
+
+// ---------------- CONNECTION ALGORITHM ----------------
+
+function getConnections(projectedStars) {
+
+    const edges = [];
+
+    // Generate possible connections
+    for (let i = 0; i < projectedStars.length; i++) {
+
+        for (let j = i + 1; j < projectedStars.length; j++) {
+
+            const a = projectedStars[i];
+            const b = projectedStars[j];
+
+            const dx = a.x - b.x;
+            const dy = a.y - b.y;
+
+            const distance = Math.sqrt(
+                dx * dx + dy * dy
+            );
+
+            if (distance < CONNECTION_DISTANCE) {
+
+                edges.push({
+                    a: i,
+                    b: j,
+                    distance
+                });
+            }
+        }
+    }
+
+    // Closest connections get priority
+    edges.sort((a, b) => a.distance - b.distance);
+
+    const degree = new Array(
+        projectedStars.length
+    ).fill(0);
+
+    const connections = [];
+
+    // Strict maximum of 3 connections per star
+    for (const edge of edges) {
+
+        if (
+            degree[edge.a] >= STAR_CONNECTIONS ||
+            degree[edge.b] >= STAR_CONNECTIONS
+        ) {
+            continue;
+        }
+
+        connections.push(edge);
+
+        degree[edge.a]++;
+        degree[edge.b]++;
+    }
+
+    return connections;
+}
+
+// ---------------- DRAW CONNECTIONS ----------------
+
+function drawConnection(a, b, distance, maxDistance, color) {
+
+    const opacity = Math.max(
+        0,
+        1 - distance / maxDistance
+    );
+
+    if (opacity <= 0) return;
+
+    ctx.beginPath();
+
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+
+    ctx.strokeStyle =
+        `rgba(${color}, ${opacity * 0.45})`;
+
+    ctx.lineWidth = 0.7;
+
+    ctx.stroke();
+}
+
+// ---------------- MOUSE CONNECTIONS ----------------
+
+function drawMouseConnections(projectedStars) {
+
+    if (!mouse.active) return;
+
+    const nearby = [];
+
+    for (let i = 0; i < projectedStars.length; i++) {
+
+        const star = projectedStars[i];
+
+        const dx = star.x - mouse.x;
+        const dy = star.y - mouse.y;
+
+        const distance = Math.sqrt(
+            dx * dx + dy * dy
+        );
+
+        if (distance < MOUSE_RADIUS) {
+
+            nearby.push({
+                index: i,
+                distance
+            });
+        }
+    }
+
+    // Prioritize the closest stars
+    nearby.sort((a, b) => a.distance - b.distance);
+
+    const selected = nearby.slice(
+        0,
+        MOUSE_CONNECTIONS
+    );
+
+    for (const item of selected) {
+
+        const star = projectedStars[item.index];
+
+        drawConnection(
+            {
+                x: mouse.x,
+                y: mouse.y
+            },
+            star,
+            item.distance,
+            MOUSE_RADIUS,
+            strandColor
+        );
+    }
+}
+
+// ---------------- DRAW STARS ----------------
+
+function drawStars(projectedStars) {
+
+    for (const star of projectedStars) {
+
+        ctx.beginPath();
+
+        ctx.arc(
+            star.x,
+            star.y,
+            star.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fillStyle =
+            `rgba(${starR}, ${starG}, ${starB}, ${star.opacity})`;
+
+        ctx.fill();
+    }
+}
+
+// ---------------- ANIMATION ----------------
+
+function animate() {
+
+    requestAnimationFrame(animate);
+
+    ctx.clearRect(0, 0, width, height);
+
+    // Smooth rotation with inertia
+    rotation.velocityX +=
+        (rotation.targetX - rotation.x) * SMOOTHING;
+
+    rotation.velocityY +=
+        (rotation.targetY - rotation.y) * SMOOTHING;
+
+    rotation.velocityX *= INERTIA;
+    rotation.velocityY *= INERTIA;
+
+    rotation.x += rotation.velocityX;
+    rotation.y += rotation.velocityY;
+
+    // Update 3D particle positions
+    for (const star of stars) {
+
+        star.x += star.vx;
+        star.y += star.vy;
+        star.z += star.vz;
+
+        // Wrap particles around the 3D space
+        const boundsX = width * 0.75;
+        const boundsY = height * 0.75;
+        const boundsZ = width * 0.75;
+
+        if (star.x > boundsX) star.x = -boundsX;
+        if (star.x < -boundsX) star.x = boundsX;
+
+        if (star.y > boundsY) star.y = -boundsY;
+        if (star.y < -boundsY) star.y = boundsY;
+
+        if (star.z > boundsZ) star.z = -boundsZ;
+        if (star.z < -boundsZ) star.z = boundsZ;
+    }
+
+    // Project 3D stars onto the screen
+    const projectedStars = stars.map(project);
+
+    // Draw star connections
+    const connections = getConnections(projectedStars);
+
+    for (const edge of connections) {
+
+        drawConnection(
+            projectedStars[edge.a],
+            projectedStars[edge.b],
+            edge.distance,
+            CONNECTION_DISTANCE,
+            strandColor
+        );
+    }
+
+    // Draw the 5 closest mouse connections
+    drawMouseConnections(projectedStars);
+
+    // Draw particles above their connections
+    drawStars(projectedStars);
+}
+
+resize();
+animate();
+
+}
+catch (Error) {
+	document.children[0].style.cursor = "default";
+}
+
+</script>
+
+</body>
+</html>

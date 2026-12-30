@@ -1,0 +1,203 @@
+<!doctype html>
+<html>
+<head>
+<style>
+	body {
+		background: #333;
+		user-select: none;
+	}
+	.download {
+		background: #8394FF;
+		padding: 20px;
+		width: fit-content;
+		height: fit-content;
+		border-radius: 25px;
+		font-size: 30px;
+		font-family: system-ui;
+		font-weight: 700;
+		position: relative;
+		margin-top: 10%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		cursor: pointer;
+		transition: transform 0.3s ease, background 0.3s ease;
+	}
+
+	.download:hover {
+		background: #A3B4FF;
+		transform: translate(-50%, -50%) scale(1.1);
+	}
+
+	.warning {
+		background: #eecc01;
+		position: relative;
+		margin-top: -20px;
+		left: 50%;
+		transform: translate(-50%);
+		padding: 10px;
+		border-radius: 10px;
+		cursor: default;
+		font-size: 20px;
+		font-family: monospace;
+		max-height: 112px;
+	}
+
+	strong {
+		color: red;
+		font-weight: 700;
+	}
+
+	code {
+		background: #555555b5;
+		padding: 0px;
+		border-radius: 5px;
+		font-size: 20px;
+		font-family: ui-monospace;
+	}
+
+	#file-content {
+		color: white;
+		position: relative;
+		left: 50%;
+		transform: translate(-50%);
+		margin-top: 30px;
+		font-family: system-ui;
+		font: caption;
+		text-wrap: stable;
+		cursor: default;
+		user-select: text;
+		max-width: 400px;
+		text-align: center;
+		letter-spacing: 1px;
+	}
+
+	#nameOfFile {
+		position: absolute;
+		color: white;
+		top: 1.5%;
+		left: 50%;
+		transform: translateX(-50%);
+		font-family: system-ui;
+	}
+</style>
+</head>
+<body>
+
+	<h1 id="nameOfFile"></h1>
+
+	<div style="position:fixed; top: 10%; left:50%; transform: translateX(-50%);">
+		<div class="download" onclick="download()">Download</div>
+		<div class="warning">Warning! This is a <code>.ps1</code> file. When run, <i>could</i> have control over your computer. <strong>Only download .ps1 files from trusted sites!!</strong></div>
+
+		<div id="file-content"></div>
+	</div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+	function updateFontSizes() {
+		const warningEl = document.querySelector('.warning');
+		if (warningEl) {
+			let size = window.innerWidth / 38;
+			if (size > 27) size = 27;
+			warningEl.style.fontSize = size + "px";
+		}
+		const nameEl = document.getElementById('nameOfFile');
+		if (nameEl) {
+			nameEl.style.fontSize = (window.innerWidth / 30) + "px";
+		}
+	}
+
+	window.addEventListener('resize', updateFontSizes);
+	window.addEventListener('load', updateFontSizes);
+
+	const path = new URLSearchParams(window.location.search);
+	const fileToGet = path.get('file');
+
+	function handleInvalidFile(message) {
+		document.getElementById('nameOfFile').textContent = message;
+		const dlBtn = document.querySelector('.download');
+		dlBtn.textContent = "You can't download this!";
+		dlBtn.style.background = "#EE4563";
+		dlBtn.onclick = null;
+		const warning = document.querySelector('.warning');
+		if (warning) warning.remove();
+	}
+
+	// Helper function to check which file exists on the server
+	async function getValidFile() {
+		if (!fileToGet) return null;
+
+		try {
+			// 1. Try checking for .zip first
+			let res = await fetch(fileToGet + ".zip", { method: 'HEAD' });
+			if (res.ok) return fileToGet + ".zip";
+
+			// 2. If no .zip, try checking for .ps1
+			res = await fetch(fileToGet + ".ps1", { method: 'HEAD' });
+			if (res.ok) return fileToGet + ".ps1";
+
+			// 3. Neither exists
+			return null;
+		} catch (e) {
+			return null;
+		}
+	}
+
+	// Initialize page state on load
+	async function init() {
+		if (fileToGet === null) {
+			handleInvalidFile("You can't download a nameless file!");
+			return;
+		}
+
+		const validFile = await getValidFile();
+		if (validFile) {
+			document.getElementById('nameOfFile').textContent = validFile;
+		} else {
+			handleInvalidFile("This file does not exist!");
+		}
+	}
+
+	init();
+
+	async function download() {
+		const validFile = await getValidFile();
+		if (!validFile) return;
+
+		window.location.href = window.location.origin + "/Download/" + validFile;
+		setTimeout(() => {
+			window.location.href = window.location.origin + "/downloaded?file=" + validFile;
+		}, 1000);
+	}
+
+	// Load description text file
+fetch(fileToGet + '.txt')
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Could not load the text file.');
+    }
+    return response.text();
+  })
+  .then(data => {
+    const content = document.getElementById('file-content');
+
+    // Convert Markdown into HTML
+    const html = marked.parse(data);
+
+    // Display the rendered Markdown
+    content.innerHTML = html;
+  })
+  .catch(error => {
+    console.error('Error:', error);
+
+    if (fileToGet === null) {
+      document.getElementById('file-content').textContent =
+        "There's no description for a nameless file!";
+    } else {
+      document.getElementById('file-content').textContent =
+        'Failed to load content.';
+    }
+  });
+</script>
+</body>
+</html>

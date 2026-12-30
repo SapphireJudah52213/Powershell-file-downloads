@@ -1,0 +1,3 @@
+This shows a Minecraft-*like* pop-up notification every time you open an app
+If you have the [Minecraft Default](https://github.com/tryashtar/minecraft-ttf/releases) font installed, it will use that font
+

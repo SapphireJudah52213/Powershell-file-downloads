@@ -1,0 +1,1 @@
+This .zip archive, when unpacked and run, changes your wallpaper according to your Microsoft ToDo tasks. It updates every second, but doesn't waste battery! You can change its configuration (e.g. color, update time) in the config.json file.

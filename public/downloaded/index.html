@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+<head>
+<style>
+	body {
+		background: #333;
+		user-select: none;
+	}
+
+	#thankYou {
+		background: #3344AF;
+		padding: 10px;
+		border-radius: 5px;
+		color: white;
+    		position: absolute;
+    		left: 50%;
+    		transform: translate(-50%, -50%);
+    		top: 35%;
+    		font-family: system-ui;
+    		font: caption;
+    		text-wrap: stable;
+		cursor: default;
+		user-select:text;
+		max-width: 400px;
+		text-align:center;
+		letter-spacing:2px;
+		font-size:20px;
+	}
+
+	img {
+		height: 60px;
+		width: 60px;
+		position: absolute;
+		top: 55%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		transition: transform 0.3s ease;
+		cursor: pointer;
+	}
+
+	img:hover {
+		transform: translate(-50%, -50%) scale(1.1);
+	}
+	
+</style>
+</head>
+<body>
+
+	<div>
+		<div id="thankYou"></div>
+		<img src="home.png" onclick="home()">
+	</div>
+
+<script>
+	const path = new URLSearchParams(window.location.search);
+	const fileToGet = path.get('file');
+	document.getElementById('thankYou').textContent = "Thank you for downloading " + fileToGet + "!";
+
+	function home() {
+		window.location.href = window.location.origin;
+	}
+</script>
+</body>
+</html>
+
+
+
